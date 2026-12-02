@@ -106,7 +106,7 @@ To change these values, add this object to `~/.pi/agent/settings.json` or to a t
 | Setting | Meaning | Default |
 | --- | --- | --- |
 | `enabled` | Set this to `false` to stop paging and the recovery tools. | `true` |
-| `tokenBudget` | The largest request size, in estimated tokens. A larger request causes a cut. | `128000` |
+| `tokenBudget` | The largest request size, in estimated tokens. A larger request causes a cut. Use `"auto"` or `"auto:<ratio>"` to size it from the model's context window. | `128000` |
 | `trimToTokens` | The request size that a cut trims to. | 5/8 of the budget |
 | `modelOverrides` | Per-model `enabled`, `tokenBudget`, and `trimToTokens` values, keyed by exact `provider/modelId`. | None |
 
@@ -133,7 +133,7 @@ Models also get worse at different context sizes, so an override can set its own
 
 The key is the exact `provider/modelId` of the model, as `/model` shows it.
 An override can set `enabled`, `tokenBudget`, and `trimToTokens`. A field that the override omits uses the top-level setting.
-If an override sets `tokenBudget` but not `trimToTokens`, the target is 5/8 of that model budget, not the top-level `trimToTokens`.
+If an override sets `tokenBudget` (a number or `"auto"`) but not `trimToTokens`, the target is 5/8 of that model budget, not the top-level `trimToTokens`.
 A trusted project override replaces the global override field by field for the same model. Other global overrides still apply.
 A field with an invalid value does not apply.
 At session start, the extension shows one warning that lists override values that do not apply, unknown override fields such as `enable`, and keys that match no model Pi knows.
@@ -143,6 +143,28 @@ The extension checks the active model at session start and after every model cha
 For `enabled`, the order is the session command, then the override for the active model, then `enabled`, then the default.
 A model change also resets cut state, so the new budget applies from the next request.
 With paging off for a model, Pi uses its normal automatic compaction for that model.
+
+### Automatic budget
+
+This fork adds `"auto"` budgets. Upstream 0.3.12 ignores them.
+Set `tokenBudget` to `"auto"` to make the budget half of the model's context window.
+Use `"auto:<ratio>"` for another fraction, above 0 and at most 1. For example, `"auto:0.4"` with a 1,000,000-token window gives a 400,000-token budget.
+The extension reads the window at each request, so the budget follows every model change. A virtual model uses the window of the routed model that the router reports.
+If the window is unknown, the budget is 128,000.
+Without `trimToTokens`, the target is 5/8 of the computed budget.
+
+```json
+{
+  "contextPaging": {
+    "tokenBudget": "auto",
+    "modelOverrides": {
+      "xai/grok-4.7": { "tokenBudget": "auto:0.25" }
+    }
+  }
+}
+```
+
+### Choosing a budget
 
 To keep the model out of the dumb zone, set `tokenBudget` below the context size where the model gets worse.
 If your model gets worse before 128,000 tokens, lower the budget.

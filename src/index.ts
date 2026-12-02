@@ -127,7 +127,7 @@ export default function contextPagingExtension(
 		: resolveContextPagingSettings({ globalSettings: { contextPaging: { enabled: false } }, projectTrusted: false });
 	let sessionEnabled: boolean | undefined;
 	let activeModelKey: string | undefined;
-	const modelSettings = () => settingsForModel(resolvedSettings, activeModelKey);
+	const modelSettings = (contextWindow?: number) => settingsForModel(resolvedSettings, activeModelKey, contextWindow);
 	const isEnabled = () => sessionEnabled ?? modelSettings().enabled;
 	const publishStatus = (ctx: ExtensionContext) => {
 		if (ctx.hasUI) ctx.ui.setStatus("context-paging", isEnabled() ? "paging on" : "paging off");
@@ -157,8 +157,8 @@ export default function contextPagingExtension(
 		// Recorded sizes, and the size waiting for a streaming reply, stay: they describe what was sent,
 		// whichever model is active. Pi allows a model switch while a reply streams.
 	};
-	const warnAboutTrimTarget = (ctx: ExtensionContext) => {
-		const { tokenBudget, trimToTokens, trimToTokensExplicit } = modelSettings();
+	const warnAboutTrimTarget = (ctx: ExtensionContext, contextWindow: number | undefined) => {
+		const { tokenBudget, trimToTokens, trimToTokensExplicit } = modelSettings(contextWindow);
 		if (!isEnabled() || !trimToTokensExplicit || trimToTokens < tokenBudget) return;
 		const pair = `${tokenBudget}:${trimToTokens}`;
 		if (warnedSettingPairs.has(pair)) return;
@@ -251,7 +251,8 @@ export default function contextPagingExtension(
 			const action = args.trim();
 			if (action === "stats") {
 				try {
-					ctx.ui.notify(await contextPagingStats(ctx, isEnabled(), modelSettings().tokenBudget, latestInput), "info");
+					const { tokenBudget } = modelSettings(requestLimits(ctx, undefined).contextWindow);
+					ctx.ui.notify(await contextPagingStats(ctx, isEnabled(), tokenBudget, latestInput), "info");
 				} catch (error) {
 					ctx.ui.notify(`Context paging stats are unavailable: ${errorMessage(error)}`, "warning");
 				}
@@ -267,7 +268,8 @@ export default function contextPagingExtension(
 					ctx.ui.notify("Context paging is disabled for this session.", "warning");
 					return;
 				}
-				const { tokenBudget, trimToTokens } = modelSettings();
+				const { contextWindow } = requestLimits(ctx, undefined);
+				const { tokenBudget, trimToTokens } = modelSettings(contextWindow);
 				const requested = rotateCommand.trimToTokens ?? trimToTokens;
 				// selectContext caps the target at the budget, so a target at or above it would rotate nothing.
 				if (tokenBudget <= requested) {
@@ -278,7 +280,7 @@ export default function contextPagingExtension(
 				try {
 					// A model window below tokenBudget scales the target down, so we show the target selection will use.
 					effective = contextTokenLimits({
-						tokenBudget, trimToTokens: requested, modelContextWindow: requestLimits(ctx, undefined).contextWindow,
+						tokenBudget, trimToTokens: requested, modelContextWindow: contextWindow,
 					}).trimToTokens;
 				} catch (error) {
 					ctx.ui.notify(`Context paging cannot rotate: ${errorMessage(error)}`, "warning");
@@ -382,7 +384,6 @@ export default function contextPagingExtension(
 		const routeReport = routeReports.take(modelKey(ctx.model));
 		pendingSentTokens = undefined;
 		if (!isEnabled()) return;
-		warnAboutTrimTarget(ctx);
 
 		let limits: RequestLimits;
 		try {
@@ -400,6 +401,7 @@ export default function contextPagingExtension(
 			pendingRotation = queued;
 		}
 		limitsKey = limits.key;
+		warnAboutTrimTarget(ctx, limits.contextWindow);
 
 		let rawHistoryItems: readonly HistoryItem[] | undefined;
 		try {
@@ -423,7 +425,7 @@ export default function contextPagingExtension(
 			const contextTokens = usageTracker.prepare(
 				event.messages, residentTokens, ctx.getContextUsage()?.tokens, canonicalSessionMessages ?? [],
 			);
-			const { tokenBudget, trimToTokens } = modelSettings();
+			const { tokenBudget, trimToTokens } = modelSettings(limits.contextWindow);
 			const selectionLimits = {
 				modelContextWindow: limits.contextWindow,
 				tokenBudget,

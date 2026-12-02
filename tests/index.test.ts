@@ -1763,8 +1763,8 @@ test("a physical model with a zero window still aborts the provider call", async
 	assert.ok(harness.notifications.some((item) => item.level === "error" && /context-window estimate is invalid/.test(item.message)));
 });
 
-function routedFixture() {
-	const harness = createHarness({ globalSettings: { contextPaging: { tokenBudget: 128_000 } }, projectTrusted: false });
+function routedFixture(tokenBudget: number | string = 128_000) {
+	const harness = createHarness({ globalSettings: { contextPaging: { tokenBudget } }, projectTrusted: false });
 	Object.assign(harness.ctx.model, { api: "pi-virtual", provider: "router", id: "auto", contextWindow: 128_000 });
 	harness.addModel({ provider: "lab", id: "large", contextWindow: 128_000 });
 	harness.addModel({ provider: "lab", id: "small", contextWindow: 64_000 });
@@ -1793,6 +1793,50 @@ test("a reported route sets the window for that request, in both size directions
 	const largeAgain = await request({ version: 1, provider: "lab", id: "large" });
 	assert.equal(hasMarker(largeAgain.messages, "ROUTE_C"), true);
 	assert.equal(harness.abortCalls(), 0);
+});
+
+test("an auto budget follows the routed model window", async () => {
+	const { harness, request } = routedFixture("auto:0.5");
+	harness.addModel({ provider: "lab", id: "huge", contextWindow: 256_000 });
+	const huge = await request({ version: 1, provider: "lab", id: "huge" });
+	assert.equal(hasMarker(huge.messages, "ROUTE_C"), true);
+	const large = await request({ version: 1, provider: "lab", id: "large" });
+	assert.equal(hasMarker(large.messages, "ROUTE_C"), false);
+	assert.equal(hasMarker(large.messages, "ROUTE_ACTIVE"), true);
+	assert.equal(harness.abortCalls(), 0);
+});
+
+test("sizes an auto budget from the running model window", async () => {
+	const harness = createHarness({
+		globalSettings: { contextPaging: { enabled: true, tokenBudget: "auto:0.5" } },
+		projectTrusted: false,
+	});
+	const old = user(`OLD ${"x".repeat(2_000)}`);
+	const actual = user("ACTUAL");
+	const selectFor = async (id: string, contextWindow: number) => {
+		const model = { provider: "p", id, contextWindow };
+		harness.ctx.model = model as any;
+		await emit(harness, "model_select", { model });
+		harness.setBranch([entry("old", old), entry("actual", actual)]);
+		return (await emit(harness, "context", { messages: [old, actual] }) as any).messages;
+	};
+	assert.equal(hasMarker(await selectFor("small", 600), "OLD"), false);
+	assert.equal(hasMarker(await selectFor("large", 64_000), "OLD"), true);
+});
+
+test("stats and rotate use the auto budget of the active model", async () => {
+	const harness = createHarness({
+		globalSettings: { contextPaging: { enabled: true, tokenBudget: "auto:0.5" } },
+		projectTrusted: false,
+	});
+	const model = { provider: "p", id: "m", contextWindow: 64_000 };
+	harness.ctx.model = model as any;
+	await emit(harness, "model_select", { model });
+	Object.assign(harness.ctx.sessionManager, { getEntries: () => [], getSessionFile: () => undefined });
+	await runPagingCommand(harness, "stats");
+	assert.match(harness.notifications.at(-1)!.message, /Paging budget\s+32,000/);
+	await runPagingCommand(harness, "rotate 32000");
+	assert.equal(harness.notifications.at(-1)!.message, "Rotation target must be below the 32,000-token budget.");
 });
 
 test("a route report applies to one request only", async () => {
