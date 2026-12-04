@@ -164,6 +164,16 @@ Without `trimToTokens`, the target is 5/8 of the computed budget.
 }
 ```
 
+#### Small windows
+
+Paging never removes the system prompt or tool definitions. On a small window, a fraction of the window can be less than they need.
+When an auto budget leaves less than an eighth of the window above that resident input, the extension raises it to seven eighths of the window and warns once.
+Without `trimToTokens`, the target then leaves 5/8 of the room above the resident input.
+For example, with a 49,152-token window and 34,000 resident tokens, `"auto:0.5"` rises from 24,576 to 43,008.
+Little room remains in that case, so cuts are frequent and keep little history.
+If the resident input does not fit in seven eighths of the window, the extension still aborts the request.
+A numeric budget is never raised.
+
 ### Choosing a budget
 
 To keep the model out of the dumb zone, set `tokenBudget` below the context size where the model gets worse.

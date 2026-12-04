@@ -21,8 +21,10 @@ import { modelKey, requestLimits, RouteReports, type RequestLimits } from "./rou
 import { alignUsageWithRequest, measuredReply, NO_RECORDS, REQUEST_SIZE_ENTRY, RequestSizes } from "./request-usage.ts";
 
 import {
+	fitAutoBudget,
 	resolveContextPagingSettings,
 	settingsForModel,
+	type ContextPagingModelSettings,
 	type ContextPagingSettingsSources,
 	type ResolvedContextPagingSettings,
 } from "./settings.ts";
@@ -147,6 +149,23 @@ export default function contextPagingExtension(
 	const routeReports = new RouteReports(pi);
 	let limitsKey: string | undefined;
 	const warnedSettingPairs = new Set<string>();
+	const warnedBudgetRaises = new Set<string>();
+	/** The settings a request uses: the model's settings, with an auto budget fitted to the resident input. */
+	const requestSettings = (contextWindow: number | undefined, residentTokens: () => number) => {
+		const settings = modelSettings(contextWindow);
+		return settings.autoBudget ? fitAutoBudget(settings, contextWindow, residentTokens()) : settings;
+	};
+	const localResidentTokens = (ctx: ExtensionContext) => () =>
+		residentTokenEstimate({ systemPrompt: ctx.getSystemPrompt(), activeTools: activeResidentTools(pi) });
+	const warnAboutRaisedBudget = (ctx: ExtensionContext, contextWindow: number | undefined, tokenBudget: number, residentTokens: number) => {
+		const configured = modelSettings(contextWindow).tokenBudget;
+		if (tokenBudget === configured) return;
+		const pair = `${configured}:${tokenBudget}`;
+		if (warnedBudgetRaises.has(pair)) return;
+		warnedBudgetRaises.add(pair);
+		const count = (tokens: number) => Math.ceil(tokens).toLocaleString("en-US");
+		ctx.ui.notify(`Context paging raised the auto budget from ${count(configured)} to ${count(tokenBudget)} tokens: resident input is about ${count(residentTokens)} tokens.`, "warning");
+	};
 	const resetPagingState = () => {
 		usageTracker.clear();
 		cutState.reset();
@@ -157,8 +176,8 @@ export default function contextPagingExtension(
 		// Recorded sizes, and the size waiting for a streaming reply, stay: they describe what was sent,
 		// whichever model is active. Pi allows a model switch while a reply streams.
 	};
-	const warnAboutTrimTarget = (ctx: ExtensionContext, contextWindow: number | undefined) => {
-		const { tokenBudget, trimToTokens, trimToTokensExplicit } = modelSettings(contextWindow);
+	const warnAboutTrimTarget = (ctx: ExtensionContext, settings: ContextPagingModelSettings) => {
+		const { tokenBudget, trimToTokens, trimToTokensExplicit } = settings;
 		if (!isEnabled() || !trimToTokensExplicit || trimToTokens < tokenBudget) return;
 		const pair = `${tokenBudget}:${trimToTokens}`;
 		if (warnedSettingPairs.has(pair)) return;
@@ -251,7 +270,7 @@ export default function contextPagingExtension(
 			const action = args.trim();
 			if (action === "stats") {
 				try {
-					const { tokenBudget } = modelSettings(requestLimits(ctx, undefined).contextWindow);
+					const { tokenBudget } = requestSettings(requestLimits(ctx, undefined).contextWindow, localResidentTokens(ctx));
 					ctx.ui.notify(await contextPagingStats(ctx, isEnabled(), tokenBudget, latestInput), "info");
 				} catch (error) {
 					ctx.ui.notify(`Context paging stats are unavailable: ${errorMessage(error)}`, "warning");
@@ -269,7 +288,7 @@ export default function contextPagingExtension(
 					return;
 				}
 				const { contextWindow } = requestLimits(ctx, undefined);
-				const { tokenBudget, trimToTokens } = modelSettings(contextWindow);
+				const { tokenBudget, trimToTokens } = requestSettings(contextWindow, localResidentTokens(ctx));
 				const requested = rotateCommand.trimToTokens ?? trimToTokens;
 				// selectContext caps the target at the budget, so a target at or above it would rotate nothing.
 				if (tokenBudget <= requested) {
@@ -401,7 +420,6 @@ export default function contextPagingExtension(
 			pendingRotation = queued;
 		}
 		limitsKey = limits.key;
-		warnAboutTrimTarget(ctx, limits.contextWindow);
 
 		let rawHistoryItems: readonly HistoryItem[] | undefined;
 		try {
@@ -425,7 +443,12 @@ export default function contextPagingExtension(
 			const contextTokens = usageTracker.prepare(
 				event.messages, residentTokens, ctx.getContextUsage()?.tokens, canonicalSessionMessages ?? [],
 			);
-			const { tokenBudget, trimToTokens } = modelSettings(limits.contextWindow);
+			// The calibrated resident estimate, once a measured response provides one, includes provider overhead.
+			const fittedResident = Math.max(residentTokens, usageTracker.tokenEstimates?.residentTokens ?? 0);
+			const settings = requestSettings(limits.contextWindow, () => fittedResident);
+			const { tokenBudget, trimToTokens } = settings;
+			warnAboutRaisedBudget(ctx, limits.contextWindow, tokenBudget, fittedResident);
+			warnAboutTrimTarget(ctx, settings);
 			const selectionLimits = {
 				modelContextWindow: limits.contextWindow,
 				tokenBudget,

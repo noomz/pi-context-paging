@@ -34,6 +34,8 @@ export type ContextPagingModelOverride = {
 export type ContextPagingModelSettings = Omit<ResolvedContextPagingSettings, "modelOverrides" | "settingProblems" | "tokenBudgetAutoRatio"> & {
 	/** True when the active model's override set `enabled`. */
 	enabledByModelOverride: boolean;
+	/** Present when `tokenBudget` came from `"auto"`, so resident input may raise it. */
+	autoBudget?: true;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -98,10 +100,9 @@ export function settingsForModel(
 ): ContextPagingModelSettings {
 	const { modelOverrides, tokenBudgetAutoRatio, ...base } = settings;
 	const override = modelKey === undefined ? undefined : modelOverrides.get(modelKey);
-	const tokenBudget = budgetForWindow(
-		override?.tokenBudget ?? (tokenBudgetAutoRatio === undefined ? base.tokenBudget : { autoRatio: tokenBudgetAutoRatio }),
-		contextWindow,
-	);
+	const budgetSetting = override?.tokenBudget
+		?? (tokenBudgetAutoRatio === undefined ? base.tokenBudget : { autoRatio: tokenBudgetAutoRatio });
+	const tokenBudget = budgetForWindow(budgetSetting, contextWindow);
 	const explicitTarget = override?.trimToTokens
 		?? (override?.tokenBudget === undefined && base.trimToTokensExplicit ? base.trimToTokens : undefined);
 	return {
@@ -110,7 +111,31 @@ export function settingsForModel(
 		trimToTokens: explicitTarget ?? defaultTrimToTokens(tokenBudget),
 		trimToTokensExplicit: explicitTarget !== undefined,
 		enabledByModelOverride: override?.enabled !== undefined,
+		...(typeof budgetSetting === "number" ? {} : { autoBudget: true as const }),
 	};
+}
+
+/**
+ * Raises an `"auto"` budget that cannot hold the resident input, which paging never removes.
+ * An eighth of the window is the least room kept for conversation above that input, and the room
+ * left free below the window for the reply. The raised budget depends on the window alone, so it
+ * stays stable while the resident estimate moves. A numeric budget is never raised.
+ */
+export function fitAutoBudget(
+	settings: ContextPagingModelSettings,
+	contextWindow: number | undefined,
+	residentTokens: number,
+): ContextPagingModelSettings {
+	if (!settings.autoBudget || contextWindow === undefined || !Number.isFinite(contextWindow) || contextWindow <= 0) {
+		return settings;
+	}
+	const eighth = Math.floor(contextWindow / 8);
+	const tokenBudget = Math.floor(contextWindow) - eighth;
+	if (residentTokens + eighth <= settings.tokenBudget || tokenBudget <= settings.tokenBudget) return settings;
+	if (settings.trimToTokensExplicit) return { ...settings, tokenBudget };
+	// A target below the resident input would evict all history at every cut.
+	const resident = Math.min(Math.ceil(residentTokens), tokenBudget - 1);
+	return { ...settings, tokenBudget, trimToTokens: resident + defaultTrimToTokens(tokenBudget - resident) };
 }
 
 function readEnabledSetting(settings: unknown): boolean | undefined {

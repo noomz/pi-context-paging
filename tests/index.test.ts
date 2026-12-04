@@ -2320,3 +2320,83 @@ test("the headroom warning names the active model's budget and target", async ()
 		"Context paging tokenBudget=1000, trimToTokens=1000 leaves no headroom. A smaller trimToTokens restores room between cuts.",
 	]);
 });
+
+function smallWindowFixture(tokenBudget: number | string, contextWindow: number) {
+	const harness = createHarness({ globalSettings: { contextPaging: { enabled: true, tokenBudget } }, projectTrusted: false });
+	const model = { provider: "p", id: "small", contextWindow };
+	harness.ctx.model = model as any;
+	// About 34,300 resident tokens, as in a normal daily Pi profile.
+	harness.ctx.getSystemPrompt = () => "s".repeat(137_000);
+	const messages = [
+		...Array.from({ length: 20 }, (_, turn) => [
+			user("FLOOR_" + turn + "_REQUEST " + "x".repeat(3_000)),
+			assistant("FLOOR_" + turn + "_ANSWER " + "x".repeat(3_000)),
+		]).flat(),
+		user("FLOOR_ACTIVE"),
+	];
+	harness.setBranch(messages.map((message, index) => entry("floor-" + index, message)));
+	return { harness, model, messages };
+}
+
+for (const contextWindow of [49_152, 65_537]) {
+	test("raises an auto budget that cannot hold the resident input in a " + contextWindow + "-token window", async () => {
+		const { harness, model, messages } = smallWindowFixture("auto:0.5", contextWindow);
+		await emit(harness, "model_select", { model });
+
+		const first = await emit(harness, "context", { messages }) as any;
+		assert.equal(harness.abortCalls(), 0);
+		assert.equal(hasMarker(first.messages, "FLOOR_0_"), false, "older history is still paged");
+		assert.equal(hasNotice(first.messages), true);
+		// At 49,152 tokens the room above the resident input holds little more than the paging notice.
+		if (contextWindow > 49_152) assert.equal(hasMarker(first.messages, "FLOOR_19_"), true, "recent history stays verbatim");
+		assert.equal(hasMarker(first.messages, "FLOOR_ACTIVE"), true);
+
+		await emit(harness, "context", { messages });
+		const raised = harness.notifications.filter(({ message }) => /raised the auto budget/.test(message));
+		assert.equal(raised.length, 1, "warns once");
+		assert.equal(raised[0]!.level, "warning");
+	});
+}
+
+test("stats and rotate use the raised auto budget", async () => {
+	const { harness, model, messages } = smallWindowFixture("auto:0.5", 49_152);
+	await emit(harness, "model_select", { model });
+	Object.assign(harness.ctx.sessionManager, { getEntries: () => [], getSessionFile: () => undefined });
+	await runPagingCommand(harness, "stats");
+	assert.match(harness.notifications.at(-1)!.message, /Paging budget\s+43,008/);
+	await runPagingCommand(harness, "rotate 43008");
+	assert.equal(harness.notifications.at(-1)!.message, "Rotation target must be below the 43,008-token budget.");
+	await runPagingCommand(harness, "rotate");
+	const queued = Number(/rotate to ([\d,]+) tokens/.exec(harness.notifications.at(-1)!.message)![1]!.replace(",", ""));
+	assert.ok(queued > 34_300 && queued < 43_008, "the default target leaves room above the resident input: " + queued);
+	await emit(harness, "context", { messages });
+	assert.equal(harness.abortCalls(), 0);
+});
+
+test("keeps an auto budget raised after measured usage exceeds the resident estimate", async () => {
+	const { harness, model, messages } = smallWindowFixture("auto:0.5", 65_537);
+	await emit(harness, "model_select", { model });
+	const first = await emit(harness, "context", { messages }) as any;
+	const reply = at(assistant("MEASURED", { totalTokens: 52_000 }), 1);
+	const next = [...messages, reply, user("FLOOR_NEXT")];
+	harness.setBranch(next.map((message, index) => entry("floor-" + index, message)));
+	await emit(harness, "turn_end", { message: reply });
+	harness.setContextUsage({ tokens: statusTokens(52_000, [next.at(-1)!]) });
+	const second = await emit(harness, "context", { messages: [...first.messages, reply, next.at(-1)!] }) as any;
+	assert.equal(harness.abortCalls(), 0);
+	assert.equal(hasMarker(second.messages, "FLOOR_NEXT"), true);
+});
+
+test("still aborts when the resident input does not fit the window", async () => {
+	const { harness, model, messages } = smallWindowFixture("auto:0.5", 32_768);
+	await emit(harness, "model_select", { model });
+	await emit(harness, "context", { messages });
+	assert.equal(harness.abortCalls(), 1);
+});
+
+test("never raises a numeric budget", async () => {
+	const { harness, model, messages } = smallWindowFixture(24_576, 49_152);
+	await emit(harness, "model_select", { model });
+	await emit(harness, "context", { messages });
+	assert.equal(harness.abortCalls(), 1);
+});
