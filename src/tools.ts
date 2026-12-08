@@ -66,9 +66,7 @@ function readReply(items: readonly HistoryItem[], params: ContextOutputReadInput
 	const mode = params.mode ?? "text";
 	validateHandleLengths(params);
 	if (mode === "text") return recoveryTextReply(contextOutputTexts(readContextOutput(items, params)));
-	if (params.source !== undefined || params.contentIndex !== undefined || params.toolCallId !== undefined) {
-		throw new Error("Part-list and image modes do not accept legacy output selectors.");
-	}
+	// Legacy selectors don't apply to these modes; some providers fill in every optional field, so ignore them.
 	const item = publicHistoryItem(items, params.historyId);
 	if (mode === "parts") {
 		if (params.part !== undefined) throw new Error("Part-list mode does not accept a part selector.");

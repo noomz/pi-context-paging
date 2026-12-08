@@ -233,6 +233,12 @@ test("part lists accept every limit the schema allows", async () => {
 	assert.deepEqual(listed.parts.map((part: any) => part.part), ["/userMessage/content", ""]);
 });
 
+test("part lists ignore placeholder legacy selectors that strict tool callers fill in", async () => {
+	const execute = registered([user("u", "short")]);
+	const listed = payload(await execute("read_context_output", { historyId: "u", mode: "parts", source: "toolResult", contentIndex: 0, toolCallId: "", limit: 16_384 }));
+	assert.deepEqual(listed.parts.map((part: any) => part.part), ["/userMessage/content", ""]);
+});
+
 /** Bytes of the reply that would carry `body` under `header`, following the documented reply shape. */
 function replyBytes(header: any, body: string): number {
 	const texts = body === "" ? [JSON.stringify(header)] : [JSON.stringify(header), body];

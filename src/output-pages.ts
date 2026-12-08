@@ -45,12 +45,8 @@ export function validateHandleLengths(input: { historyId: string; part?: string 
 }
 
 function validateDiscriminator(input: ContextOutputReadInput): void {
-	if (input.part !== undefined) {
-		if (input.source !== undefined || input.contentIndex !== undefined || input.toolCallId !== undefined) {
-			throw new Error("A part handle cannot be combined with legacy output selectors.");
-		}
-		return;
-	}
+	// A part handle is exact; selectedPart ignores legacy selectors, which some providers always fill in.
+	if (input.part !== undefined) return;
 	if (input.source === "assistant") {
 		if (input.contentIndex !== undefined && (!Number.isSafeInteger(input.contentIndex) || input.contentIndex < 0)) {
 			throw new Error("Assistant output contentIndex must be a nonnegative integer.");

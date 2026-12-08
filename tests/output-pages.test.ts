@@ -101,3 +101,31 @@ test("rejects invalid context-output references and page bounds", () => {
 		assert.throws(() => readContextOutput([turn, user], input as Parameters<typeof readContextOutput>[1]));
 	}
 });
+
+test("a part handle wins over redundant legacy selectors that tool callers fill in", () => {
+	// Exact args from the benchmark loop: providers that send every optional field add placeholders.
+	const page = readContextOutput([turn], {
+		historyId: turn.id,
+		source: "toolResult",
+		part: "/toolResults/0/content/0",
+		mode: "text",
+		contentIndex: 0,
+		toolCallId: "",
+		offset: 0,
+		limit: 15_500,
+	});
+	assert.equal(page.header.part, "/toolResults/0/content/0");
+	assert.equal(page.header.format, "text");
+	assert.equal(page.text, resultText.slice(0, 15_500));
+	assert.deepEqual(page.header.next, { historyId: turn.id, part: "/toolResults/0/content/0", offset: 15_500, limit: 15_500 });
+
+	const conflicting = readContextOutput([turn], {
+		historyId: turn.id,
+		source: "assistant",
+		part: "/toolResults/0/content/0",
+		contentIndex: 3,
+		toolCallId: "call-1",
+		offset: 15_500,
+	});
+	assert.equal(conflicting.text, resultText.slice(15_500));
+});
