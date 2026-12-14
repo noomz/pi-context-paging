@@ -75,13 +75,13 @@ The model decides when to search.
 From npm:
 
 ```sh
-pi install npm:@rochecompaan/pi-context-paging@0.3.12
+pi install npm:@rochecompaan/pi-context-paging@0.4.0
 ```
 
 From the GitHub release tag:
 
 ```sh
-pi install git:github.com/rochecompaan/pi-context-paging@v0.3.12
+pi install git:github.com/rochecompaan/pi-context-paging@v0.4.0
 ```
 
 After installation, restart Pi.
@@ -249,7 +249,7 @@ pi update --extensions
 Remove the package:
 
 ```sh
-pi remove npm:@rochecompaan/pi-context-paging@0.3.12
+pi remove npm:@rochecompaan/pi-context-paging@0.4.0
 ```
 
 ## License

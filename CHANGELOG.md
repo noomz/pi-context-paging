@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- The default `tokenBudget` is now 200,000 tokens, up from 128,000. Without an explicit `trimToTokens`, a cut now trims to 7/10 of the budget instead of 5/8, so the default target is 140,000 tokens. Set both values to keep the old behavior.
+- The paging notice now says that paging is routine and does not mean the session is running out of context. It tells the model that earlier turns stay searchable, and not to stop, wrap up, or suggest a fresh session because of the notice.
+- The README is shorter. The changelog is now in `CHANGELOG.md`, and the detailed rules are in `docs/settings.md`, `docs/recovery-tools.md`, and `docs/how-paging-works.md`.
+
 ## 0.3.12
 
 - `modelOverrides` sets `enabled`, `tokenBudget`, and `trimToTokens` per model, keyed by exact `provider/modelId`. Use it to turn paging off for a model that does not call the recovery tools.
