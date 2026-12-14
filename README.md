@@ -89,16 +89,16 @@ After installation, restart Pi.
 ## Settings
 
 The extension is enabled by default.
-The default token budget is 128,000 tokens.
-The default trim target is 80,000 tokens.
+The default token budget is 200,000 tokens.
+The default trim target is 140,000 tokens.
 To change these values, add this object to `~/.pi/agent/settings.json` or to a trusted project `.pi/settings.json`:
 
 ```json
 {
   "contextPaging": {
     "enabled": true,
-    "tokenBudget": 128000,
-    "trimToTokens": 80000
+    "tokenBudget": 200000,
+    "trimToTokens": 140000
   }
 }
 ```
@@ -106,8 +106,8 @@ To change these values, add this object to `~/.pi/agent/settings.json` or to a t
 | Setting | Meaning | Default |
 | --- | --- | --- |
 | `enabled` | Set this to `false` to stop paging and the recovery tools. | `true` |
-| `tokenBudget` | The largest request size, in estimated tokens. A larger request causes a cut. | `128000` |
-| `trimToTokens` | The request size that a cut trims to. | 5/8 of the budget |
+| `tokenBudget` | The largest request size, in estimated tokens. A larger request causes a cut. | `200000` |
+| `trimToTokens` | The request size that a cut trims to. | 7/10 of the budget |
 | `modelOverrides` | Per-model `enabled`, `tokenBudget`, and `trimToTokens` values, keyed by exact `provider/modelId`. | None |
 
 A trusted project setting takes precedence over the global setting.
@@ -133,7 +133,7 @@ Models also get worse at different context sizes, so an override can set its own
 
 The key is the exact `provider/modelId` of the model, as `/model` shows it.
 An override can set `enabled`, `tokenBudget`, and `trimToTokens`. A field that the override omits uses the top-level setting.
-If an override sets `tokenBudget` but not `trimToTokens`, the target is 5/8 of that model budget, not the top-level `trimToTokens`.
+If an override sets `tokenBudget` but not `trimToTokens`, the target is 7/10 of that model budget, not the top-level `trimToTokens`.
 A trusted project override replaces the global override field by field for the same model. Other global overrides still apply.
 A field with an invalid value does not apply.
 At session start, the extension shows one warning that lists override values that do not apply, unknown override fields such as `enable`, and keys that match no model Pi knows.
@@ -145,10 +145,10 @@ A model change also resets cut state, so the new budget applies from the next re
 With paging off for a model, Pi uses its normal automatic compaction for that model.
 
 To keep the model out of the dumb zone, set `tokenBudget` below the context size where the model gets worse.
-If your model gets worse before 128,000 tokens, lower the budget.
+If your model gets worse before 200,000 tokens, lower the budget.
 
-If you omit `trimToTokens`, the default is `max(1, floor(tokenBudget * 5 / 8))`.
-A 64,000-token budget therefore has a 40,000-token default target.
+If you omit `trimToTokens`, the default is `max(1, floor(tokenBudget * 7 / 10))`.
+A 64,000-token budget therefore has a 44,800-token default target.
 The effective budget never exceeds the context window of the active model.
 If the model window is smaller than the budget, the extension scales the target by the same ratio.
 The minimum target is one token.
@@ -223,8 +223,8 @@ SESSION — complete saved history
   History tokens       ~684,230
 
 CONTEXT — latest model request
-  Input tokens         82,412
-  Paging budget        128,000   (64.4% used)
+  Input tokens         128,812
+  Paging budget        200,000   (64.4% used)
   Model window         272,000
 
 CACHE — whole-session totals
@@ -606,7 +606,7 @@ Read [the architecture document](docs/architecture.md) for module and lifecycle 
 ## Changes in 0.2.0
 
 - The cut point and the paging notice stay the same between budget crossings. A lower estimate does not bring removed history back.
-- `trimToTokens` defaults to 5/8 of the budget. Token settings accept positive safe integers and scale for smaller model windows.
+- `trimToTokens` defaults to 7/10 of the budget. Token settings accept positive safe integers and scale for smaller model windows.
 - Custom-started turns and partly cut turns keep valid cut points after completion.
 - A cut point without a stable key moves back only within the budget. Missing or ambiguous keys use stateless selection toward the budget.
 - Successful lifecycle changes reset the cut point. Canceled navigation keeps it.

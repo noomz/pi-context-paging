@@ -9,15 +9,15 @@ const invalidTargets: unknown[] = [
 
 test("derives the implicit target after budget resolution", () => {
 	const defaults = resolveContextPagingSettings({ globalSettings: {}, projectTrusted: false });
-	assert.equal(defaults.tokenBudget, 128_000);
-	assert.equal(defaults.trimToTokens, 80_000);
+	assert.equal(defaults.tokenBudget, 200_000);
+	assert.equal(defaults.trimToTokens, 140_000);
 	assert.equal(defaults.trimToTokensExplicit, false);
 	const project = resolveContextPagingSettings({
 		globalSettings: { contextPaging: { tokenBudget: 128_000 } },
 		projectSettings: { contextPaging: { tokenBudget: 64_000 } }, projectTrusted: true,
 	});
 	assert.equal(project.tokenBudget, 64_000);
-	assert.equal(project.trimToTokens, 40_000);
+	assert.equal(project.trimToTokens, 44_800);
 	assert.equal(project.trimToTokensExplicit, false);
 });
 
@@ -68,7 +68,7 @@ test("falls through invalid global targets to the resolved adaptive default", ()
 			globalSettings: { contextPaging: { trimToTokens: invalid } },
 			projectSettings: { contextPaging: { tokenBudget: 64_000 } }, projectTrusted: true,
 		});
-		assert.equal(settings.trimToTokens, 40_000, `invalid global target: ${String(invalid)}`);
+		assert.equal(settings.trimToTokens, 44_800, `invalid global target: ${String(invalid)}`);
 		assert.equal(settings.trimToTokensExplicit, false);
 	}
 });
@@ -85,8 +85,8 @@ test("retains valid-value provenance for an explicit at-or-above-budget target",
 
 test("derives exact adaptive targets for large resolved budgets", () => {
 	for (const [tokenBudget, target] of [
-		[1, 1], [Number.MAX_SAFE_INTEGER, 5_629_499_534_213_119],
-		[Number.MAX_SAFE_INTEGER - 4, 5_629_499_534_213_116],
+		[1, 1], [Number.MAX_SAFE_INTEGER, 6_305_039_478_318_693],
+		[Number.MAX_SAFE_INTEGER - 4, 6_305_039_478_318_690],
 	]) {
 		const settings = resolveContextPagingSettings({ globalSettings: { contextPaging: { tokenBudget } }, projectTrusted: false });
 		assert.equal(settings.trimToTokens, target);
@@ -96,8 +96,8 @@ test("derives exact adaptive targets for large resolved budgets", () => {
 
 test("computes the adaptive default exactly for accepted integer boundaries", () => {
 	assert.equal(defaultTrimToTokens(1), 1);
-	assert.equal(defaultTrimToTokens(Number.MAX_SAFE_INTEGER - 1), 5_629_499_534_213_118);
-	assert.equal(defaultTrimToTokens(Number.MAX_SAFE_INTEGER - 4), 5_629_499_534_213_116);
+	assert.equal(defaultTrimToTokens(Number.MAX_SAFE_INTEGER - 1), 6_305_039_478_318_693);
+	assert.equal(defaultTrimToTokens(Number.MAX_SAFE_INTEGER - 4), 6_305_039_478_318_690);
 });
 
 test("merges trusted project model overrides over global ones by model key", () => {
@@ -156,7 +156,7 @@ test("merges model override fields one by one across sources", () => {
 		projectTrusted: true,
 	});
 	assert.deepEqual(settingsForModel(settings, "a/one"), {
-		enabled: false, tokenBudget: 32_000, trimToTokens: 20_000, trimToTokensExplicit: false, enabledByModelOverride: true,
+		enabled: false, tokenBudget: 32_000, trimToTokens: 22_400, trimToTokensExplicit: false, enabledByModelOverride: true,
 	});
 });
 
@@ -172,7 +172,7 @@ test("derives the model target from a model budget instead of the global explici
 		projectTrusted: false,
 	});
 	assert.deepEqual(settingsForModel(settings, "a/one"), {
-		enabled: true, tokenBudget: 48_000, trimToTokens: 30_000, trimToTokensExplicit: false, enabledByModelOverride: false,
+		enabled: true, tokenBudget: 48_000, trimToTokens: 33_600, trimToTokensExplicit: false, enabledByModelOverride: false,
 	});
 	assert.deepEqual(settingsForModel(settings, "b/two"), {
 		enabled: true, tokenBudget: 128_000, trimToTokens: 60_000, trimToTokensExplicit: true, enabledByModelOverride: false,
@@ -189,7 +189,7 @@ test("ignores invalid model token values", () => {
 			projectTrusted: false,
 		});
 		const { tokenBudget, trimToTokens } = settingsForModel(settings, "a/one");
-		assert.deepEqual({ tokenBudget, trimToTokens }, { tokenBudget: 96_000, trimToTokens: 60_000 }, `invalid value: ${String(invalid)}`);
+		assert.deepEqual({ tokenBudget, trimToTokens }, { tokenBudget: 96_000, trimToTokens: 67_200 }, `invalid value: ${String(invalid)}`);
 	}
 });
 
