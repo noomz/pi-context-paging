@@ -20,6 +20,10 @@
   "files": [
     "src",
     "docs/architecture.md",
+    "docs/how-paging-works.md",
+    "docs/recovery-tools.md",
+    "docs/settings.md",
+    "CHANGELOG.md",
     "README.md",
     "LICENSE"
   ],
