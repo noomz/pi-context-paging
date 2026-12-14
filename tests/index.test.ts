@@ -1111,11 +1111,11 @@ test("counts a persisted system/tool update once at the measured threshold for b
 test("resumes measured accounting from projected compaction and context-edit messages", async () => {
 	for (const type of ["compaction", "context_edit"] as const) {
 		const harness = createHarness({
-			globalSettings: { contextPaging: { enabled: true, tokenBudget: 220 } },
+			globalSettings: { contextPaging: { enabled: true, tokenBudget: 300 } },
 			projectTrusted: false,
 		});
 		const replaced = user(`REPLACED_${type} ${"x".repeat(2_000)}`);
-		const summary = user(`PROJECTED_${type} ${"x".repeat(400)}`);
+		const summary = user(`PROJECTED_${type} ${"x".repeat(800)}`);
 		const response = assistant(`RESPONSE_${type} ${"y".repeat(600)}`, { totalTokens: 50 });
 		const next = user(`NEXT_${type}`);
 		harness.setBranch([
@@ -1162,10 +1162,10 @@ test("clears independently re-established measured accounting for lifecycle chan
 
 	for (const [name, invalidate] of invalidators) {
 		const harness = createHarness({
-			globalSettings: { contextPaging: { enabled: true, tokenBudget: 220 } },
+			globalSettings: { contextPaging: { enabled: true, tokenBudget: 300 } },
 			projectTrusted: false,
 		});
-		const anchored = user(`ANCHOR_${name} ${"x".repeat(480)}`);
+		const anchored = user(`ANCHOR_${name} ${"x".repeat(800)}`);
 		const response = assistant(`RESPONSE_${name} ${"y".repeat(400)}`, { totalTokens: 50 });
 		const next = user(`NEXT_${name}`);
 		harness.setBranch([entry("anchored", anchored)]);

@@ -416,7 +416,7 @@ test("keeps active-request provenance aligned after omitting interrupted exchang
 				() => selected(messages, { tokenBudget: 130, outgoingOnly }),
 				(error: unknown) => error instanceof ContextSelectionError && error.code === "ACTIVE_REQUEST_TOO_LARGE",
 			);
-			const paged = selected(messages, { tokenBudget: 350, outgoingOnly });
+			const paged = selected(messages, { tokenBudget: 450, outgoingOnly });
 			assert.equal(paged.mode, "paged");
 			assert.equal(hasMarker(paged.messages, "old request"), false);
 			assert.equal(paged.messages.includes(actual), true);
@@ -520,7 +520,7 @@ test("adds one counted paging notice before retained canonical messages and can 
 		assistant(repeat("first old answer", 1_000)),
 		user(repeat("second old request", 20)),
 		assistant(repeat("second old answer", 20)),
-		user(repeat("active request", 255_400)),
+		user(repeat("active request", 255_100)),
 	];
 	const selection = selected(messages, {
 		modelContextWindow: 64_000,

@@ -305,10 +305,10 @@ test("session, branch, and model resets do not retain unrelated request estimate
 
 test("stats is read-only and preserves a committed cut even when lower estimates would otherwise restore history", async () => {
 	const manager = SessionManager.inMemory();
-	manager.appendMessage(user("x".repeat(900)));
+	manager.appendMessage(user("x".repeat(1_200)));
 	manager.appendMessage(assistant());
 	manager.appendMessage(user("y".repeat(40)));
-	const harness = statsHarness(manager, true, 300);
+	const harness = statsHarness(manager, true, 380);
 	harness.ctx.hasUI = true;
 	(harness.ctx.ui as any).setStatus = () => assert.fail("Stats must not publish footer status");
 	harness.setSystem("s".repeat(400));
