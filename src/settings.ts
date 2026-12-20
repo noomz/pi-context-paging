@@ -1,4 +1,4 @@
-export const DEFAULT_CONTEXT_TOKEN_BUDGET = 128_000;
+export const DEFAULT_CONTEXT_TOKEN_BUDGET = 200_000;
 
 export type ContextPagingSettingsSources = {
 	globalSettings: unknown;
@@ -176,7 +176,7 @@ function readTokenValue(record: Record<string, unknown>, key: "tokenBudget" | "t
 
 /** Computes the adaptive target without rounding an integer product before division. */
 export function defaultTrimToTokens(tokenBudget: number): number {
-	return Math.max(1, Number(BigInt(tokenBudget) * 5n / 8n));
+	return Math.max(1, Number(BigInt(tokenBudget) * 7n / 10n));
 }
 
 /** Resolves trusted-project values over global values, then derives implicit targets. */

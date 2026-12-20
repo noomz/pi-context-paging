@@ -28,8 +28,8 @@ test("computes effective targets without rounding integer products", () => {
 });
 
 test("treats an omitted direct target as an adaptive target, not an invalid value", () => {
-	assert.deepEqual(contextTokenLimits({ tokenBudget: 128_000, modelContextWindow: undefined }), {
-		budgetTokens: 128_000, trimToTokens: 80_000, modelLimit: Infinity,
+	assert.deepEqual(contextTokenLimits({ tokenBudget: 200_000, modelContextWindow: undefined }), {
+		budgetTokens: 200_000, trimToTokens: 140_000, modelLimit: Infinity,
 	});
 	assert.deepEqual(contextTokenLimits({ tokenBudget: 1, modelContextWindow: undefined }), {
 		budgetTokens: 1, trimToTokens: 1, modelLimit: Infinity,
@@ -184,7 +184,7 @@ test("accounts resident inputs and canonical messages with Pi estimates", () => 
 		tokenBudget: LEGACY_TEST_TOKEN_BUDGET,
 	});
 
-	assert.equal(DEFAULT_CONTEXT_TOKEN_BUDGET, 128_000);
+	assert.equal(DEFAULT_CONTEXT_TOKEN_BUDGET, 200_000);
 	assert.equal(selection.estimatedTokens, expected);
 	assert.equal(selection.budgetTokens, LEGACY_TEST_TOKEN_BUDGET);
 	assert.deepEqual(selection.messages, messages);
@@ -416,7 +416,7 @@ test("keeps active-request provenance aligned after omitting interrupted exchang
 				() => selected(messages, { tokenBudget: 130, outgoingOnly }),
 				(error: unknown) => error instanceof ContextSelectionError && error.code === "ACTIVE_REQUEST_TOO_LARGE",
 			);
-			const paged = selected(messages, { tokenBudget: 350, outgoingOnly });
+			const paged = selected(messages, { tokenBudget: 450, outgoingOnly });
 			assert.equal(paged.mode, "paged");
 			assert.equal(hasMarker(paged.messages, "old request"), false);
 			assert.equal(paged.messages.includes(actual), true);
@@ -520,7 +520,7 @@ test("adds one counted paging notice before retained canonical messages and can 
 		assistant(repeat("first old answer", 1_000)),
 		user(repeat("second old request", 20)),
 		assistant(repeat("second old answer", 20)),
-		user(repeat("active request", 255_400)),
+		user(repeat("active request", 255_100)),
 	];
 	const selection = selected(messages, {
 		modelContextWindow: 64_000,

@@ -8,9 +8,13 @@ const repoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
 const piCommand = process.platform === "win32" ? ".\\node_modules\\.bin\\pi.cmd" : "./node_modules/.bin/pi";
 const expectedFiles = [
+  "CHANGELOG.md",
   "LICENSE",
   "README.md",
   "docs/architecture.md",
+  "docs/how-paging-works.md",
+  "docs/recovery-tools.md",
+  "docs/settings.md",
   "package.json",
   "src/context-calibration.ts",
   "src/context-costs.ts",

@@ -198,7 +198,7 @@ test("resolves valid token budgets by trusted source precedence", () => {
 	assert.equal(resolveContextPagingSettings({
 		globalSettings: {},
 		projectTrusted: false,
-	}).tokenBudget, 128_000);
+	}).tokenBudget, 200_000);
 	assert.equal(resolveContextPagingSettings({
 		globalSettings: { contextPaging: { tokenBudget: 96_000 } },
 		projectTrusted: false,
@@ -230,7 +230,7 @@ test("falls through invalid token budgets without throwing", () => {
 		assert.equal(resolveContextPagingSettings({
 			globalSettings: { contextPaging: { tokenBudget } },
 			projectTrusted: false,
-		}).tokenBudget, 128_000);
+		}).tokenBudget, 200_000);
 	}
 
 	assert.equal(resolveContextPagingSettings({
@@ -1111,11 +1111,11 @@ test("counts a persisted system/tool update once at the measured threshold for b
 test("resumes measured accounting from projected compaction and context-edit messages", async () => {
 	for (const type of ["compaction", "context_edit"] as const) {
 		const harness = createHarness({
-			globalSettings: { contextPaging: { enabled: true, tokenBudget: 220 } },
+			globalSettings: { contextPaging: { enabled: true, tokenBudget: 300 } },
 			projectTrusted: false,
 		});
 		const replaced = user(`REPLACED_${type} ${"x".repeat(2_000)}`);
-		const summary = user(`PROJECTED_${type} ${"x".repeat(400)}`);
+		const summary = user(`PROJECTED_${type} ${"x".repeat(800)}`);
 		const response = assistant(`RESPONSE_${type} ${"y".repeat(600)}`, { totalTokens: 50 });
 		const next = user(`NEXT_${type}`);
 		harness.setBranch([
@@ -1162,10 +1162,10 @@ test("clears independently re-established measured accounting for lifecycle chan
 
 	for (const [name, invalidate] of invalidators) {
 		const harness = createHarness({
-			globalSettings: { contextPaging: { enabled: true, tokenBudget: 220 } },
+			globalSettings: { contextPaging: { enabled: true, tokenBudget: 300 } },
 			projectTrusted: false,
 		});
-		const anchored = user(`ANCHOR_${name} ${"x".repeat(480)}`);
+		const anchored = user(`ANCHOR_${name} ${"x".repeat(800)}`);
 		const response = assistant(`RESPONSE_${name} ${"y".repeat(400)}`, { totalTokens: 50 });
 		const next = user(`NEXT_${name}`);
 		harness.setBranch([entry("anchored", anchored)]);
@@ -1415,7 +1415,7 @@ test("context-paging rotate advances the cut on the next request and supports an
 
 	await runPagingCommand(harness, "rotate");
 	assert.equal(harness.notifications.at(-1)!.level, "info");
-	assert.match(harness.notifications.at(-1)!.message, /rotate to 625 tokens/);
+	assert.match(harness.notifications.at(-1)!.message, /rotate to 700 tokens/);
 
 	const rotated = await emit(harness, "context", { messages }) as any;
 	assert.equal(hasMarker(rotated.messages, "RESET_A request"), false);
@@ -1487,7 +1487,7 @@ test("context-paging rotate rejects targets at or above the budget and shows the
 
 	harness.ctx.model.contextWindow = 500;
 	await runPagingCommand(harness, "rotate");
-	assert.match(harness.notifications.at(-1)!.message, /rotate to 312 tokens/);
+	assert.match(harness.notifications.at(-1)!.message, /rotate to 350 tokens/);
 
 	harness.ctx.model.contextWindow = -1;
 	await runPagingCommand(harness, "rotate");
